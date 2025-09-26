@@ -1,0 +1,164 @@
+<!doctype html>
+
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CSC Token System</title>
+  <style>
+    :root{--bg:#f7f7fb;--card:#ffffff;--accent:#0b84ff;--muted:#6b7280}
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans',Ubuntu,'Helvetica Neue',Arial; margin:0; background:var(--bg); color:#111}
+    .app{max-width:720px;margin:18px auto;padding:16px}
+    header{display:flex;gap:12px;align-items:center}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:4px 0 12px;color:var(--muted)}
+    .card{background:var(--card);border-radius:14px;padding:14px;box-shadow:0 6px 20px rgba(12,20,40,0.06);margin-bottom:12px}
+    .form{display:flex;gap:8px}
+    input[type="text"]{flex:1;padding:12px;border-radius:10px;border:1px solid #e6e9ef;font-size:16px}
+    button{background:var(--accent);color:white;border:none;padding:12px 14px;border-radius:10px;font-weight:600;font-size:15px}
+    button.secondary{background:#eaeef8;color:#0b2a66}
+    .current{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .badge{background:#eef6ff;color:var(--accent);padding:8px 12px;border-radius:999px;font-weight:700}
+    .list{max-height:340px;overflow:auto;margin-top:12px;padding:6px}
+    ol{padding-left:18px;margin:0}
+    li{padding:10px;border-radius:8px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;background:#fbfcff;border:1px solid #f0f4ff}
+    .meta{font-size:13px;color:var(--muted)}
+    .controls{display:flex;gap:8px;margin-top:8px}
+    .small{font-size:13px;padding:8px 10px;border-radius:8px}
+    @media (max-width:420px){h1{font-size:18px}.form{flex-direction:column}button{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>CSC Token System</h1>
+        <p class="lead">Naam bharien ➜ Token mil jaayega. Aap list bhi dekh sakte hain.</p>
+      </div>
+    </header><div class="card">
+  <div class="form">
+    <input id="nameInput" type="text" placeholder="Naam likhiye (Sirf pehla naam chalega)" autocomplete="off" />
+    <button id="addBtn">Token Banaye</button>
+  </div>
+
+  <div class="current" style="margin-top:12px">
+    <div class="badge" id="nextBadge">Next Token: —</div>
+    <div class="meta" id="countMeta">Total: 0</div>
+  </div>
+
+  <div class="controls">
+    <button id="exportBtn" class="secondary small">Export CSV</button>
+    <button id="printBtn" class="secondary small">Print List</button>
+    <button id="resetBtn" class="secondary small">Reset All</button>
+  </div>
+</div>
+
+<div class="card">
+  <strong>Token Queue</strong>
+  <div class="list" id="listContainer">
+    <ol id="tokenList"></ol>
+  </div>
+</div>
+
+<footer style="text-align:center;color:var(--muted);font-size:13px;margin-top:8px">Saved locally on your phone. Refresh se data rahega (localStorage).</footer>
+
+  </div><script>
+(function(){
+  const nameInput = document.getElementById('nameInput');
+  const addBtn = document.getElementById('addBtn');
+  const tokenListEl = document.getElementById('tokenList');
+  const nextBadge = document.getElementById('nextBadge');
+  const countMeta = document.getElementById('countMeta');
+  const exportBtn = document.getElementById('exportBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const printBtn = document.getElementById('printBtn');
+
+  // Storage key
+  const KEY = 'csc_tokens_v1';
+
+  // Load tokens from localStorage
+  function load(){
+    try{
+      const raw = localStorage.getItem(KEY);
+      return raw ? JSON.parse(raw) : {next:1, items:[]};
+    }catch(e){
+      return {next:1, items:[]};
+    }
+  }
+  function save(state){
+    localStorage.setItem(KEY, JSON.stringify(state));
+  }
+
+  let state = load();
+
+  function render(){
+    tokenListEl.innerHTML = '';
+    state.items.forEach((t)=>{
+      const li = document.createElement('li');
+      li.innerHTML = `<div style=\"min-width:0\"><strong>${t.name}</strong><div class=\"meta\">${t.time}</div></div><div style=\"text-align:right\"><div style=\"font-weight:800\">#${t.token}</div><div class=\"meta\">${t.id}</div></div>`;
+      tokenListEl.appendChild(li);
+    });
+    nextBadge.textContent = 'Next Token: ' + state.next;
+    countMeta.textContent = 'Total: ' + state.items.length;
+  }
+
+  function makeId(){
+    // Short unique id using timestamp
+    return 'ID' + Date.now().toString().slice(-6);
+  }
+
+  addBtn.addEventListener('click', ()=>{
+    const name = nameInput.value.trim();
+    if(!name){
+      nameInput.focus();
+      return alert('Naam daaliye');
+    }
+    const token = state.next;
+    const time = new Date().toLocaleString();
+    const entry = {id: makeId(), token: token, name: name, time: time};
+    state.items.push(entry);
+    state.next = state.next + 1;
+    save(state);
+    render();
+    // clear input but keep focus for fast entries
+    nameInput.value = '';
+    nameInput.focus();
+  });
+
+  // allow Enter key
+  nameInput.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter') addBtn.click();
+  });
+
+  exportBtn.addEventListener('click', ()=>{
+    if(state.items.length === 0){ alert('Koi token nahi hai'); return; }
+    const header = ['id','token','name','time'];
+    const csv = [header.join(',')].concat(state.items.map(it=>[it.id,it.token,`"${it.name.replace(/"/g,'""') }"`,`"${it.time}"`].join(','))).join('\n');
+    const blob = new Blob([csv], {type:'text/csv'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'tokens.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  resetBtn.addEventListener('click', ()=>{
+    if(!confirm('Sare tokens delete karne hain?')) return;
+    state = {next:1, items:[]};
+    save(state); render();
+  });
+
+  printBtn.addEventListener('click', ()=>{
+    // open print-friendly window
+    const w = window.open('', '_blank');
+    const html = `<!doctype html><html><head><meta charset=\"utf-8\"><title>Token List</title><style>body{font-family:Arial,Helvetica,sans-serif;padding:20px}li{margin-bottom:8px}</style></head><body><h2>Token List</h2><ol>${state.items.map(it=>`<li><strong>#${it.token} ${it.name}</strong> — ${it.time} (${it.id})</li>`).join('')}</ol></body></html>`;w.document.write(html); w.document.close(); w.print();
+
+});
+
+// initial render render();
+
+})(); </script>
+
+</body>
+</html>
